@@ -13,7 +13,7 @@ metadata:
     policies.kyverno.io/description: Privilege escalation, such as via set-user-ID or set-group-ID file mode, should not be allowed. This policy ensures the `allowPrivilegeEscalation` field is set to `false`.
 spec:
   validationActions:
-  - Deny
+  - Audit
   evaluation:
     background:
       enabled: true
@@ -32,7 +32,7 @@ spec:
   - name: allContainers
     expression: object.spec.containers +  object.spec.?initContainers.orValue([]) +  object.spec.?ephemeralContainers.orValue([])
   validations:
-  - expression: variables.allContainers.all(container,  container.?securityContext.allowPrivilegeEscalation.orValue(true) == false)
+  - expression: variables.allContainers.all(container,  container.?securityContext.?allowPrivilegeEscalation.orValue(true) == false)
     message: Privilege escalation is disallowed.  All containers must set the securityContext.allowPrivilegeEscalation field to `false`.
     messageExpression: >-
       "Privilege escalation is disallowed.  All containers must set the securityContext.allowPrivilegeEscalation field to `false`. (" + (has(object.metadata.name) ? object.metadata.name : "unknown") + ") | KSV-0118, KSV-0001  "

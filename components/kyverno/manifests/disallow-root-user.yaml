@@ -1,0 +1,55 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-root-user
+  annotations:
+    policies.kyverno.io/title: Disallow Root User
+    policies.kyverno.io/category: Pod Security Standards (Restricted)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/minversion: 1.14.0
+    kyverno.io/kubernetes-version: 1.30+
+    policies.kyverno.io/description: >-
+      Containers must not run with user ID 0. Pod Security Standards (Restricted) require runAsUser to be unset or non-zero at both Pod and container level. Combine with require-run-as-nonroot so that images without a USER directive are also rejected by the kubelet.
+spec:
+  # Start in Audit, review PolicyReports, then switch to Deny.
+  validationActions:
+  - Audit
+  evaluation:
+    background:
+      enabled: true
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - statefulsets
+      - daemonsets
+      - jobs
+      - cronjobs
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ""
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  variables:
+  - name: allContainers
+    expression: >-
+      object.spec.containers +
+      object.spec.?initContainers.orValue([]) +
+      object.spec.?ephemeralContainers.orValue([])
+  - name: resourceName
+    expression: >-
+      object.metadata.?name.orValue(object.metadata.?generateName.orValue('unknown'))
+  validations:
+  - expression: >-
+      object.spec.?securityContext.?runAsUser.orValue(1) != 0 &&
+      variables.allContainers.all(c, c.?securityContext.?runAsUser.orValue(1) != 0)
+    message: runAsUser must not be 0 in spec.securityContext or in any container's securityContext.
+    messageExpression: >-
+      "runAsUser must not be 0 in spec.securityContext or in any container's securityContext (" + variables.resourceName + ")"

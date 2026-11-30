@@ -13,7 +13,7 @@ metadata:
     policies.kyverno.io/description: HostNetwork for Pods is disallowed on cluster
 spec:
   validationActions:
-  - Deny
+  - Audit
   evaluation:
     background:
       enabled: true
@@ -29,7 +29,7 @@ spec:
       resources:
       - pods
   validations:
-  - expression: "!has(object.spec.hostNetwork) || object.spec.hostIPC != true"
-    message: "Używanie hostNetwork: true is forbidden"
+  - expression: "object.spec.?hostNetwork.orValue(false) == false"
+    message: "Używanie hostNetwork: true jest zabronione w tym klastrze."
     messageExpression: >-
-      "Używanie hostNetwork: true is forbidden (" + object.metadata.name + ") | KSV-0009 "
+      "Używanie hostNetwork: true jest zabronione w tym klastrze (" + object.metadata.name + ") | KSV-0009 "

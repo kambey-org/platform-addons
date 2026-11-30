@@ -3,34 +3,39 @@ kind: ValidatingPolicy
 metadata:
   name: require-run-as-nonroot
   annotations:
-    policies.kyverno.io/title: Require runAsNonRoot
+    policies.kyverno.io/title: Require runAsNonRoot (KSV-0012)
     policies.kyverno.io/category: Pod Security Standards (Restricted)
     policies.kyverno.io/severity: medium
     policies.kyverno.io/subject: Pod
-    kyverno.io/kyverno-version: 1.6.0
-    kyverno.io/kubernetes-version: 1.22-1.23
-    policies.kyverno.io/description: Containers must be required to run as non-root users. This policy ensures `runAsNonRoot` is set to `true`. A known issue prevents a policy such as this using `anyPattern` from being persisted properly in Kubernetes 1.23.0-1.23.2.
+    policies.kyverno.io/description: >-
+      Containers must run as non-root. The effective runAsNonRoot value is the container-level securityContext, falling back to the pod-level securityContext. It must resolve to true for every container, initContainer and ephemeralContainer (Trivy KSV-0012).
 spec:
   validationActions:
-  - Deny
+  - Audit
   evaluation:
     background:
       enabled: true
   matchConstraints:
     resourceRules:
-    - apiGroups:
-      - ""
-      apiVersions:
-      - v1
-      operations:
-      - CREATE
-      - UPDATE
-      resources:
-      - pods
+    - apiGroups: [""]
+      apiVersions: ["v1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["pods"]
+  variables:
+  - name: podName
+    expression: >-
+      object.metadata.?name.orValue(object.metadata.?generateName.orValue('unknown'))
+  - name: podNonRoot
+    expression: object.spec.?securityContext.?runAsNonRoot.orValue(false)
+  - name: allContainers
+    expression: >-
+      object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
+  - name: bad
+    expression: >-
+      variables.allContainers.filter(c,
+        c.?securityContext.?runAsNonRoot.orValue(variables.podNonRoot) != true
+      ).map(c, c.name)
   validations:
-  - message: "Running as root is not allowed. Either the field spec.securityContext.runAsNonRoot must be set to `true`, or the fields spec.containers[*].securityContext.runAsNonRoot, spec.initContainers[*].securityContext.runAsNonRoot, and spec.ephemeralContainers[*].securityContext.runAsNonRoot must be set to `true`."
+  - expression: size(variables.bad) == 0
     messageExpression: >-
-      "Running as root is not allowed. Either the field spec.securityContext.runAsNonRoot must be set to `true`, or the fields spec.containers[*].securityContext.runAsNonRoot, spec.initContainers[*].securityContext.runAsNonRoot, and spec.ephemeralContainers[*].securityContext.runAsNonRoot must be set to `true` (" + (has(object.metadata.name) ? object.metadata.name : "unknown") + ") | KSV-0118, KSV-0001, KSV-0012  "
-    expression: >
-      object.spec.containers.all(c, has(c.securityContext) && c.securityContext.runAsNonRoot == true) && (has(object.spec.initContainers) ? 
-        object.spec.initContainers.all(c, has(c.securityContext) && c.securityContext.runAsNonRoot == true) : true)
+      "KSV-0012: runAsNonRoot must be true at pod or container level (pod " + variables.podName + ", containers: " + variables.bad.join(", ") + ")"

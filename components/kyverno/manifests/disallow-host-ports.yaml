@@ -12,7 +12,7 @@ metadata:
     policies.kyverno.io/description: "Access to host ports allows potential snooping of network traffic and should not be allowed, or at minimum restricted to a known list. This policy ensures the `hostPort` field is unset or set to `0`. "
 spec:
   validationActions:
-  - Deny
+  - Audit
   evaluation:
     background:
       enabled: true
@@ -29,14 +29,9 @@ spec:
       - pods
   variables:
   - name: allContainers
-    expression: |-
-      object.spec.containers + 
-       object.spec.?initContainers.orValue([]) + 
-       object.spec.?ephemeralContainers.orValue([])
+    expression: "object.spec.containers + \n object.spec.?initContainers.orValue([]) + \n object.spec.?ephemeralContainers.orValue([])"
   validations:
-  - expression: |-
-      variables.allContainers.all(container, 
-        container.?ports.orValue([]).all(port, port.?hostPort.orValue(0) == 0))
+  - expression: "variables.allContainers.all(container, \n  container.?ports.orValue([]).all(port, port.?hostPort.orValue(0) == 0))"
     message: Use of host ports is disallowed. The field spec.containers[*].ports[*].hostPort must either be unset or set to `0`.
     messageExpression: >-
       "Use of host ports is disallowed. The field spec.containers[*].ports[*].hostPort must either be unset or set to `0`. (" + object.metadata.name + ") | KSV-0024, KSV-0117  "

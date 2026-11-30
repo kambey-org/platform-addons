@@ -24,7 +24,7 @@ spec:
       resources:
       - pods
   validationActions:
-  - Deny
+  - Audit
   validations:
   - expression: variables.allContainers.all(container, has(container.securityContext) && has(container.securityContext.readOnlyRootFilesystem) && container.securityContext.readOnlyRootFilesystem == true)
     message: "Root filesystem must be read-only. | KSV-0014 "

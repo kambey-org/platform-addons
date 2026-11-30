@@ -4,7 +4,7 @@ metadata:
   name: require-resources-for-deployments
 spec:
   validationActions:
-  - Deny
+  - Audit
   evaluation:
     background:
       enabled: true
@@ -25,7 +25,7 @@ spec:
     messageExpression: >-
       "Every container must define memory limits (" + (has(object.metadata.name) ? object.metadata.name : "unknown") + ") | KSV-0018 "
   - expression: '!object.spec.containers.exists(c, c.?resources.?limits.?cpu.hasValue())'
-    message: "Define CPU limits for containers is forbidden"
+    message: "Definiowanie limitów CPU dla kontenerów jest zabronione."
     messageExpression: >-
       "Definiowanie limitów CPU dla kontenerów jest zabronione. (" + (has(object.metadata.name) ? object.metadata.name : "unknown") + ")"
   - expression: "object.spec.containers.all(c, c.?resources.?requests.?cpu.hasValue())"

@@ -3,41 +3,49 @@ kind: ValidatingPolicy
 metadata:
   name: validate-userid-groupid-fsgroup
   annotations:
-    policies.kyverno.io/title: Validate User ID, Group ID, and FS Group in ValidatingPolicy
-    policies.kyverno.io/category: Sample in Vpol
+    policies.kyverno.io/title: Require high UID/GID (KSV-0020, KSV-0021)
+    policies.kyverno.io/category: Pod Security
     policies.kyverno.io/severity: medium
     policies.kyverno.io/subject: Pod
-    policies.kyverno.io/minversion: 1.14.0
-    kyverno.io/kyverno-version: 1.14.0
-    kyverno.io/kubernetes-version: "1.30"
-    policies.kyverno.io/description: All processes inside a Pod can be made to run with specific user and groupID by setting `runAsUser` and `runAsGroup` respectively. `fsGroup` can be specified to make sure any file created in the volume will have the specified groupID. This policy validates that these fields are set to the defined values.
+    policies.kyverno.io/description: >-
+      Containers must run with a UID and GID greater than 10000 to avoid collisions with host users (Trivy KSV-0020 / KSV-0021). The effective value is the container-level securityContext, falling back to the pod-level securityContext. A missing value is treated as a violation.
 spec:
   validationActions:
-  - Deny
+  - Audit
   evaluation:
     background:
       enabled: true
   matchConstraints:
     resourceRules:
-    - apiGroups:
-      - ""
-      apiVersions:
-      - v1
-      operations:
-      - CREATE
-      - UPDATE
-      resources:
-      - pods
+    - apiGroups: [""]
+      apiVersions: ["v1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["pods"]
+  variables:
+  - name: podName
+    expression: >-
+      object.metadata.?name.orValue(object.metadata.?generateName.orValue('unknown'))
+  - name: podUser
+    expression: object.spec.?securityContext.?runAsUser.orValue(0)
+  - name: podGroup
+    expression: object.spec.?securityContext.?runAsGroup.orValue(0)
+  - name: allContainers
+    expression: >-
+      object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
+  - name: badUser
+    expression: >-
+      variables.allContainers.filter(c,
+        !(c.?securityContext.?runAsUser.orValue(variables.podUser) > 10000)
+      ).map(c, c.name)
+  - name: badGroup
+    expression: >-
+      variables.allContainers.filter(c,
+        !(c.?securityContext.?runAsGroup.orValue(variables.podGroup) > 10000)
+      ).map(c, c.name)
   validations:
-  - expression: object.spec.?securityContext.?runAsUser.orValue(1) == 1000
-    message: User ID should be 1000.
+  - expression: size(variables.badUser) == 0
     messageExpression: >-
-      "fs Group should be 1000 (" + (has(object.metadata.name) ? object.metadata.name : "unknown") + ") | KSV-0020, KSV-0021  "
-  - expression: object.spec.?securityContext.?runAsGroup.orValue(1) == 3000
-    message: Group ID should be 3000.
+      "KSV-0020: runAsUser must be > 10000 (pod " + variables.podName + ", containers: " + variables.badUser.join(", ") + ")"
+  - expression: size(variables.badGroup) == 0
     messageExpression: >-
-      "fs Group should be 3000 (" + (has(object.metadata.name) ? object.metadata.name : "unknown") + ") | KSV-0020, KSV-0021  "
-  - expression: object.spec.?securityContext.?fsGroup.orValue(1) == 2000
-    message: fs Group should be 2000.
-    messageExpression: >-
-      "fs Group should be 2000 (" + (has(object.metadata.name) ? object.metadata.name : "unknown") + ") | KSV-0020, KSV-0021 "
+      "KSV-0021: runAsGroup must be > 10000 (pod " + variables.podName + ", containers: " + variables.badGroup.join(", ") + ")"

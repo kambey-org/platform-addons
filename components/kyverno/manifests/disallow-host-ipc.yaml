@@ -13,7 +13,7 @@ metadata:
     policies.kyverno.io/description: hostIPC for Pods is disallowed on cluster
 spec:
   validationActions:
-  - Deny
+  - Audit
   evaluation:
     background:
       enabled: true
@@ -30,6 +30,6 @@ spec:
       - pods
   validations:
   - expression: "!has(object.spec) || !has(object.spec.hostIPC) || object.spec.hostIPC != true"
-    message: "Używanie hostIPC: true is forbidden"
+    message: "Używanie hostIPC: true jest zabronione w tym klastrze."
     messageExpression: >-
-      "Używanie hostIPC: true is forbidden (" + object.metadata.name + ") | KSV-0008 "
+      "Używanie hostIPC: true jest zabronione w tym klastrze (" + object.metadata.name + ") | KSV-0008 "
