@@ -4,4 +4,4 @@ metadata:
   annotations:
     eks.amazonaws.com/role-arn: arn:aws:iam::318181009542:role/k8s-lab/identity/external-secret-operator
   name: eso-aws
-  namespace: external-secret
+  namespace: external-secret-operator
