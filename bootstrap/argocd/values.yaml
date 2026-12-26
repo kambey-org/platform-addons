@@ -1,0 +1,40 @@
+server:
+  env: 
+    - name: AWS_REGION
+      value: eu-north-1
+    - name: AWS_WEB_IDENTITY_TOKEN_FILE
+      value: /var/run/secrets/aws/token
+    - name: AWS_ROLE_ARN
+      value: arn:aws:iam::318181009542:role/k8s-lab/identity/argo-cd
+  volumes:
+    - name: aws-token
+      projected:
+        sources:
+          - serviceAccountToken:
+              audience: sts.amazonaws.com
+              expirationSeconds: 3600
+              path: token
+  volumeMounts:
+    - name: aws-token
+      mountPath: /var/run/secrets/aws
+      readOnly: true
+controller:
+  env: 
+    - name: AWS_REGION
+      value: eu-north-1
+    - name: AWS_WEB_IDENTITY_TOKEN_FILE
+      value: /var/run/secrets/aws/token
+    - name: AWS_ROLE_ARN
+      value: arn:aws:iam::318181009542:role/k8s-lab/identity/argo-cd
+  volumes:
+    - name: aws-token
+      projected:
+        sources:
+          - serviceAccountToken:
+              audience: sts.amazonaws.com
+              expirationSeconds: 3600 
+              path: token
+  volumeMounts:
+    - name: aws-token
+      mountPath: /var/run/secrets/aws
+      readOnly: true
